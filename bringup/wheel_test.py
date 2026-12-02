@@ -26,20 +26,25 @@ WHEELS = {LEFT: Motor(9, "sts3215", MotorNormMode.RANGE_M100_100), RIGHT: Motor(
 
 
 def find_wheel_port():
+    busy = []
     for p in list_ports.comports():
         if p.vid is None:
             continue
         ph = scs.PortHandler(p.device)
         try:
             if not ph.openPort() or not ph.setBaudRate(1_000_000):
+                busy.append(p.device)
                 continue
             _, result, _ = scs.PacketHandler(0).ping(ph, 9)
             if result == scs.COMM_SUCCESS:
                 return p.device
         except Exception:
-            pass
+            busy.append(p.device)
         finally:
-            ph.closePort()
+            if ph.ser is not None:
+                ph.closePort()
+    if busy:
+        raise SystemExit(f"Couldn't open {', '.join(busy)}: stop teleop (or anything else using the robot) first.")
     raise SystemExit("No board with wheel servo ID 9 found. Is the robot powered (power first, then USB)?")
 
 

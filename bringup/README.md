@@ -24,6 +24,24 @@ See [CONNECT.md](CONNECT.md). In short: on the laptop run `sudo nmcli con up rob
 
 **If the scan or teleop says every ID is missing on one port:** unplug that board's power **and** USB, wait 10 seconds, plug in power first, then USB, and scan again. That fixes it most of the time. If not, check the station output, the power cable, and the board-to-first-servo cable.
 
+## Drive calibration (driving straight, true speeds)
+
+Stop teleop first. Clear floor space, mark a straight tape line, and start the robot on it.
+```bash
+python robotwin-testing/bringup/base_calibrate.py
+```
+1. **True speed:** at level 1, type `f 10`. It should cover 1.0 m. Measure the actual distance and type `d 0.93` (for example). This corrects the wheel radius, so 0.1 / 0.2 / 0.3 m/s are real speeds.
+2. **Straight:** type `f 10` (or `b 10`) again. If it veered, type the robot's own direction (right-arm side = right):
+   - `R1` / `L0.5`: it turned right / left by that many degrees
+   - `R2cm` / `L3cm`: it ended up that many cm right / left of the line
+
+   The tool speeds one wheel up and slows the other by the same amount, so the speed level doesn't change. Repeat until it tracks the line.
+3. `save`, then `q`. Teleop (and later recording / the VLA bridge) loads it automatically from `~/.cache/huggingface/lerobot/calibration/robots/xlerobot_2wheels/xlerobot_01_base.json`.
+
+`show` prints the current values and the raw wheel commands per level. A level marked "capped" can't reach its speed because the servos max out around 3000 raw; it stays straight, just slower.
+
+`wheel_test.py` (wheels lifted) checks the motors themselves: commanded vs measured speed, left vs right.
+
 ## Wiring the code expects
 
 | Board | Code name | Servos and IDs |

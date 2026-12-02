@@ -101,7 +101,7 @@ index 2490879..5154667 100644
              # busy_wait(1.0 / FPS)
      finally:
 diff --git a/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py b/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py
-index acbccdf..c9a46cc 100644
+index acbccdf..4f44824 100644
 --- a/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py
 +++ b/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py
 @@ -22,7 +22,19 @@ from lerobot.robots.config import RobotConfig
@@ -124,43 +124,62 @@ index acbccdf..c9a46cc 100644
          # "left_wrist": OpenCVCameraConfig(
          #     index_or_path="/dev/video0", fps=30, width=640, height=480, rotation=Cv2Rotation.NO_ROTATION
          # ),
-@@ -69,6 +81,15 @@ class XLerobot2WheelsConfig(RobotConfig):
+@@ -69,6 +81,16 @@ class XLerobot2WheelsConfig(RobotConfig):
      wheel_radius: float = 0.05  # Wheel radius in meters
      wheelbase: float = 0.25     # Distance between left and right wheels in meters
  
 +    # Per-wheel speed trim, tuned by driving straight: if the robot drifts left, the right
 +    # wheel is faster, so lower right_wheel_scale (or raise left_wheel_scale), and vice versa.
++    # wheel_radius, the trims and max_wheel_raw are normally set by
++    # robotwin-testing/bringup/base_calibrate.py, which saves <id>_base.json next to the arm calibration.
 +    left_wheel_scale: float = 1.0
 +    right_wheel_scale: float = 1.0
-+    # Highest raw speed sent to a wheel. Keep it below what the servos can actually hold
-+    # under load (see bringup/wheel_test.py), or both wheels saturate and drift apart.
-+    # 2026-12-02 test, wheels in the air: 3000 raw already needs ~89% load, 2400 ~70%.
-+    max_wheel_raw: int = 2400
++    # Highest raw speed sent to a wheel; faster commands are scaled down on both wheels equally.
++    # 2026-12-02 test, wheels in the air: 3000 raw already needs ~89% load (near the servo limit).
++    max_wheel_raw: int = 3000
 +
      teleop_keys: dict[str, str] = field(
          default_factory=lambda: {
              # Movement (differential drive)
 diff --git a/software/src/robots/xlerobot_2wheels/xlerobot_2wheels.py b/software/src/robots/xlerobot_2wheels/xlerobot_2wheels.py
-index 5d7b6c7..d621f0f 100644
+index 5d7b6c7..5e8ea6c 100644
 --- a/software/src/robots/xlerobot_2wheels/xlerobot_2wheels.py
 +++ b/software/src/robots/xlerobot_2wheels/xlerobot_2wheels.py
-@@ -53,10 +53,12 @@ class XLerobot2Wheels(Robot):
+@@ -14,6 +14,7 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ 
++import json
+ import logging
+ import time
+ from functools import cached_property
+@@ -36,6 +37,9 @@ from .config_xlerobot_2wheels import XLerobot2WheelsConfig
+ 
+ logger = logging.getLogger(__name__)
+ 
++# Config fields that the drive calibration file may override
++BASE_CALIBRATION_KEYS = ("wheel_radius", "left_wheel_scale", "right_wheel_scale", "max_wheel_raw")
++
+ 
+ class XLerobot2Wheels(Robot):
+     """
+@@ -52,6 +56,15 @@ class XLerobot2Wheels(Robot):
+         super().__init__(config)
          self.config = config
          self.teleop_keys = config.teleop_keys
++        # Drive calibration (wheel radius, per-wheel trim, speed cap) saved by
++        # robotwin-testing/bringup/base_calibrate.py overrides the config defaults
++        self.base_calibration_fpath = self.calibration_dir / f"{self.id}_base.json"
++        if self.base_calibration_fpath.is_file():
++            with open(self.base_calibration_fpath) as f:
++                for key, value in json.load(f).items():
++                    if key in BASE_CALIBRATION_KEYS:
++                        setattr(self.config, key, value)
++            logger.info(f"Loaded drive calibration from {self.base_calibration_fpath}")
          # Define three speed levels and a current index
-+        # Kept under max_wheel_raw (2400 raw = 0.18 m/s with r=0.05) so the wheels aren't
-+        # pinned at their limit, which makes them drift apart (bringup/wheel_test.py)
          self.speed_levels = [
--            {"linear": 0.1, "angular": 30},  # slow
--            {"linear": 0.2, "angular": 60},  # medium
--            {"linear": 0.3, "angular": 90},  # fast
-+            {"linear": 0.08, "angular": 30},  # slow
-+            {"linear": 0.13, "angular": 45},  # medium
-+            {"linear": 0.18, "angular": 60},  # fast
-         ]
-         self.speed_index = 0  # Start at slow
-         norm_mode_body = MotorNormMode.DEGREES if config.use_degrees else MotorNormMode.RANGE_M100_100
-@@ -372,7 +374,7 @@ class XLerobot2Wheels(Robot):
+             {"linear": 0.1, "angular": 30},  # slow
+@@ -372,7 +385,7 @@ class XLerobot2Wheels(Robot):
          theta: float,
          wheel_radius: float = None,
          wheelbase: float = None,
@@ -169,7 +188,7 @@ index 5d7b6c7..d621f0f 100644
      ) -> dict:
          """
          Convert desired body-frame velocities into wheel raw commands for differential drive.
-@@ -396,7 +398,9 @@ class XLerobot2Wheels(Robot):
+@@ -396,7 +409,9 @@ class XLerobot2Wheels(Robot):
              wheel_radius = self.config.wheel_radius
          if wheelbase is None:
              wheelbase = self.config.wheelbase
@@ -180,7 +199,7 @@ index 5d7b6c7..d621f0f 100644
          # Convert rotational velocity from deg/s to rad/s.
          theta_rad = theta * (np.pi / 180.0)
          
-@@ -411,6 +415,10 @@ class XLerobot2Wheels(Robot):
+@@ -411,6 +426,10 @@ class XLerobot2Wheels(Robot):
          # and theta.vel alone produces pure translation instead of the intended motion.
          left_wheel_speed = -left_wheel_speed
  
