@@ -11,6 +11,6 @@ $HF download robbyant/lingbot-vla-v2-6b \
   --local-dir "$M/robbyant_lingbot-vla-v2-6b"
 $HF download Qwen/Qwen3-VL-4B-Instruct \
   --revision ebb281ec70b05090aa6165b016eac8ec08e71b17 \
-  --include '*.json' '*.txt' '*.jinja' merges.txt vocab.json \
+  --include '*.json' --include '*.txt' --include '*.jinja' \
   --local-dir "$M/Qwen3-VL-4B-Instruct-config-tokenizer"
 echo DOWNLOADS_DONE
