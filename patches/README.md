@@ -5,7 +5,11 @@
 Base: `Vector-Wangel/XLeRobot` at `de51ed3` (2026-11-16).
 
 - `config_xlerobot_2wheels.py`: head + left/right wrist cameras (by-path names tied to the robot laptop's USB ports). Wrist cams are `ROTATE_270`, so width/height are post-rotation (480x640).
-- `4_xlerobot_2wheels_teleop_keyboard.py`: one `get_observation()` per loop (it was 4, which lagged with cameras), and camera frames go to Rerun only every `RERUN_IMAGE_EVERY` loops.
+- `4_xlerobot_2wheels_teleop_keyboard.py`:
+  - One `get_observation()` per loop. It was 4, which lagged with cameras on.
+  - Camera frames go to Rerun only every `RERUN_IMAGE_EVERY` loops.
+  - `BASE_MAX_SPEED` 6.0 → 1.0. The 6× multiplier pinned both wheels at their speed limit, so they drifted apart and surged.
+- `xlerobot_2wheels.py` + config: per-wheel trim (`left_wheel_scale`, `right_wheel_scale`) and a configurable wheel speed cap (`max_wheel_raw`), for driving straight.
 
 Apply on a fresh clone:
 ```bash
