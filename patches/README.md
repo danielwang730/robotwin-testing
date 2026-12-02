@@ -13,6 +13,7 @@ Base: `Vector-Wangel/XLeRobot` at `de51ed3` (2026-11-16).
 - `xlerobot_2wheels.py` + config:
   - Per-wheel trim (`left_wheel_scale`, `right_wheel_scale`) and a wheel speed cap (`max_wheel_raw`, default 3000).
   - Loads `<id>_base.json` (from `bringup/base_calibrate.py`) at startup to override `wheel_radius`, the trims and the cap.
+  - Wheel speed ramp (`wheel_acceleration`, default 40) written to both wheel servos at startup, plus a zero goal speed, so they speed up in lockstep instead of veering on take-off.
   - Speed levels stay 0.1 / 0.2 / 0.3 m/s. A level faster than the cap is scaled down on both wheels equally.
 
 Apply on a fresh clone:

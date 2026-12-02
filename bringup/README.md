@@ -36,7 +36,8 @@ python robotwin-testing/bringup/base_calibrate.py
    - `R2cm` / `L3cm`: it ended up that many cm right / left of the line
 
    The tool speeds one wheel up and slows the other by the same amount, so the speed level doesn't change. Repeat until it tracks the line.
-3. `save`, then `q`. Teleop (and later recording / the VLA bridge) loads it automatically from `~/.cache/huggingface/lerobot/calibration/robots/xlerobot_2wheels/xlerobot_01_base.json`.
+3. **Take-off veer:** if it swerves at the start of a run at levels 2/3 and then straightens, the wheels are ramping up unevenly. Lower the ramp with `a 30` (or `a 20`) and drive again. Lower means gentler starts and stops, and slightly longer stopping distance.
+4. `save`, then `q`. Teleop (and later recording / the VLA bridge) loads it automatically from `~/.cache/huggingface/lerobot/calibration/robots/xlerobot_2wheels/xlerobot_01_base.json`.
 
 `show` prints the current values and the raw wheel commands per level. A level marked "capped" can't reach its speed because the servos max out around 3000 raw; it stays straight, just slower.
 

@@ -76,15 +76,18 @@ def stop_wheels(bus, tries=10):
     return False
 
 
-def prepare_wheels(bus):
+def prepare_wheels(bus, acceleration=None):
     """Velocity mode with a zero goal speed stored BEFORE torque is enabled.
 
     A servo keeps its last goal speed in RAM, so enabling torque would otherwise resume
     whatever the previous program last sent (e.g. a lost stop command).
+    acceleration: servo speed ramp (100 raw/s^2 units, 0 = none); None leaves it as is.
     """
     bus.disable_torque()
     for m in WHEELS:
         bus.write("Operating_Mode", m, OperatingMode.VELOCITY.value)
+        if acceleration is not None:
+            bus.write("Acceleration", m, acceleration)
     bus.sync_write("Goal_Velocity", ZERO, num_retry=3)
     bus.enable_torque()
     if not stop_wheels(bus):

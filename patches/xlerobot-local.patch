@@ -101,7 +101,7 @@ index 2490879..5154667 100644
              # busy_wait(1.0 / FPS)
      finally:
 diff --git a/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py b/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py
-index acbccdf..4f44824 100644
+index acbccdf..c6219fc 100644
 --- a/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py
 +++ b/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py
 @@ -22,7 +22,19 @@ from lerobot.robots.config import RobotConfig
@@ -124,7 +124,7 @@ index acbccdf..4f44824 100644
          # "left_wrist": OpenCVCameraConfig(
          #     index_or_path="/dev/video0", fps=30, width=640, height=480, rotation=Cv2Rotation.NO_ROTATION
          # ),
-@@ -69,6 +81,16 @@ class XLerobot2WheelsConfig(RobotConfig):
+@@ -69,6 +81,20 @@ class XLerobot2WheelsConfig(RobotConfig):
      wheel_radius: float = 0.05  # Wheel radius in meters
      wheelbase: float = 0.25     # Distance between left and right wheels in meters
  
@@ -137,12 +137,16 @@ index acbccdf..4f44824 100644
 +    # Highest raw speed sent to a wheel; faster commands are scaled down on both wheels equally.
 +    # 2026-12-02 test, wheels in the air: 3000 raw already needs ~89% load (near the servo limit).
 +    max_wheel_raw: int = 3000
++    # Servo speed ramp for both wheels, in 100 raw/s^2 (1-254; 0 = no ramp, the factory value).
++    # Without it each wheel jumps to full speed as fast as it can, and the more loaded one
++    # lags, so the robot veers on take-off. 40 = 4000 raw/s^2: ~0.55 s to reach level 2.
++    wheel_acceleration: int = 40
 +
      teleop_keys: dict[str, str] = field(
          default_factory=lambda: {
              # Movement (differential drive)
 diff --git a/software/src/robots/xlerobot_2wheels/xlerobot_2wheels.py b/software/src/robots/xlerobot_2wheels/xlerobot_2wheels.py
-index 5d7b6c7..5e8ea6c 100644
+index 5d7b6c7..1c1dcda 100644
 --- a/software/src/robots/xlerobot_2wheels/xlerobot_2wheels.py
 +++ b/software/src/robots/xlerobot_2wheels/xlerobot_2wheels.py
 @@ -14,6 +14,7 @@
@@ -158,7 +162,7 @@ index 5d7b6c7..5e8ea6c 100644
  logger = logging.getLogger(__name__)
  
 +# Config fields that the drive calibration file may override
-+BASE_CALIBRATION_KEYS = ("wheel_radius", "left_wheel_scale", "right_wheel_scale", "max_wheel_raw")
++BASE_CALIBRATION_KEYS = ("wheel_radius", "left_wheel_scale", "right_wheel_scale", "max_wheel_raw", "wheel_acceleration")
 +
  
  class XLerobot2Wheels(Robot):
@@ -179,7 +183,20 @@ index 5d7b6c7..5e8ea6c 100644
          # Define three speed levels and a current index
          self.speed_levels = [
              {"linear": 0.1, "angular": 30},  # slow
-@@ -372,7 +385,7 @@ class XLerobot2Wheels(Robot):
+@@ -328,7 +341,11 @@ class XLerobot2Wheels(Robot):
+         
+         for name in self.base_motors:
+             self.bus2.write("Operating_Mode", name, OperatingMode.VELOCITY.value)
+-        
++            # Same ramp on both wheels so they speed up in lockstep (no veer on take-off),
++            # and a zero goal so torque-on can't resume a stale speed from another program
++            self.bus2.write("Acceleration", name, self.config.wheel_acceleration)
++            self.bus2.write("Goal_Velocity", name, 0)
++
+         
+         self.bus1.enable_torque()
+         self.bus2.enable_torque()
+@@ -372,7 +389,7 @@ class XLerobot2Wheels(Robot):
          theta: float,
          wheel_radius: float = None,
          wheelbase: float = None,
@@ -188,7 +205,7 @@ index 5d7b6c7..5e8ea6c 100644
      ) -> dict:
          """
          Convert desired body-frame velocities into wheel raw commands for differential drive.
-@@ -396,7 +409,9 @@ class XLerobot2Wheels(Robot):
+@@ -396,7 +413,9 @@ class XLerobot2Wheels(Robot):
              wheel_radius = self.config.wheel_radius
          if wheelbase is None:
              wheelbase = self.config.wheelbase
@@ -199,7 +216,7 @@ index 5d7b6c7..5e8ea6c 100644
          # Convert rotational velocity from deg/s to rad/s.
          theta_rad = theta * (np.pi / 180.0)
          
-@@ -411,6 +426,10 @@ class XLerobot2Wheels(Robot):
+@@ -411,6 +430,10 @@ class XLerobot2Wheels(Robot):
          # and theta.vel alone produces pure translation instead of the intended motion.
          left_wheel_speed = -left_wheel_speed
  
