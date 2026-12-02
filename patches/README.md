@@ -1,0 +1,14 @@
+# Patches to third-party repos
+
+## `xlerobot-local.patch` → XLeRobot
+
+Base: `Vector-Wangel/XLeRobot` at `de51ed3` (2026-11-16).
+
+- `config_xlerobot_2wheels.py`: head + left/right wrist cameras (by-path names tied to the robot laptop's USB ports). Wrist cams are `ROTATE_270`, so width/height are post-rotation (480x640).
+- `4_xlerobot_2wheels_teleop_keyboard.py`: one `get_observation()` per loop (it was 4, which lagged with cameras), and camera frames go to Rerun only every `RERUN_IMAGE_EVERY` loops.
+
+Apply on a fresh clone:
+```bash
+git clone https://github.com/Vector-Wangel/XLeRobot.git
+cd XLeRobot && git checkout de51ed3 && git apply ../patches/xlerobot-local.patch
+```

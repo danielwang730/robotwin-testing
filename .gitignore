@@ -1,0 +1,17 @@
+# Third-party repos are cloned separately; our changes to them live in patches/
+XLeRobot/
+lerobot/
+lingbot-vla/
+lingbot-vla-v2/
+Robotwin-radeon-cloud/
+
+# Generated / large
+bringup/camera_snapshots/
+__pycache__/
+*.pyc
+outputs/
+logs/
+datasets/
+models/
+*.safetensors
+*.mp4

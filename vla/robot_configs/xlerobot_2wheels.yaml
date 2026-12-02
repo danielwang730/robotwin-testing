@@ -1,0 +1,65 @@
+# DRAFT LingBot-VLA-v2 robot config for XLeRobot 2-wheel (not yet tested).
+# Goes in lingbot-vla-v2/configs/robot_configs/. Maps our 16-dim LeRobot state/action
+# into LingBot's 55-dim canonical space (arm 14, end 14, effector 2, hand 12, waist 4,
+# head 2, base 3, reserved 4).
+#
+# Our observation.state / action order (xlerobot_2wheels._state_ft):
+#   0-4   left arm: shoulder_pan, shoulder_lift, elbow_flex, wrist_flex, wrist_roll
+#   5     left gripper
+#   6-10  right arm (same order)
+#   11    right gripper
+#   12-13 head_motor_1 (pan), head_motor_2 (tilt)
+#   14-15 base x.vel (m/s), theta.vel (deg/s)
+#
+# Open questions:
+# - base.position: what did pre-training put in these 3 slots (velocity vs odometry,
+#   units, order)? Ask the China team / check the v2 paper. Velocity can't use
+#   subtract_state, so it's false here.
+# - SO-101 joints are in LeRobot's normalized units (-100..100, gripper 0..100), not radians.
+#   Fine for post-training with our own norm stats, but differs from pre-training data.
+
+states:
+  - observation.state.arm.position:
+      origin_keys:
+        - observation.state: {start: 0, end: 5}
+        - observation.state: {start: 6, end: 11}
+  - observation.state.effector.position:
+      origin_keys:
+        - observation.state: {start: 5, end: 6}
+        - observation.state: {start: 11, end: 12}
+  - observation.state.head.position:
+      origin_keys:
+        - observation.state: {start: 12, end: 14}
+  - observation.state.base.position:
+      origin_keys:
+        - observation.state: {start: 14, end: 16}
+
+actions:
+  - action.arm.position:
+      origin_keys:
+        - action: {start: 0, end: 5}
+        - action: {start: 6, end: 11}
+      subtract_state: true
+  - action.effector.position:
+      origin_keys:
+        - action: {start: 5, end: 6}
+        - action: {start: 11, end: 12}
+      subtract_state: false
+  - action.head.position:
+      origin_keys:
+        - action: {start: 12, end: 14}
+      subtract_state: true
+  - action.base.position:
+      origin_keys:
+        - action: {start: 14, end: 16}
+      subtract_state: false
+
+images:
+  - observation.images.camera_top:
+      origin_keys: observation.images.head
+  - observation.images.camera_wrist_left:
+      origin_keys: observation.images.left_wrist
+  - observation.images.camera_wrist_right:
+      origin_keys: observation.images.right_wrist
+
+norm_stats: assets/norm_stats/xlerobot_2wheels.json

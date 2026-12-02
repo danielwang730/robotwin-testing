@@ -1,0 +1,97 @@
+diff --git a/software/examples/4_xlerobot_2wheels_teleop_keyboard.py b/software/examples/4_xlerobot_2wheels_teleop_keyboard.py
+index 2490879..7aebbae 100644
+--- a/software/examples/4_xlerobot_2wheels_teleop_keyboard.py
++++ b/software/examples/4_xlerobot_2wheels_teleop_keyboard.py
+@@ -25,6 +25,8 @@ from lerobot.teleoperators.keyboard.teleop_keyboard import KeyboardTeleop, Keybo
+ BASE_ACCELERATION_RATE = 10.0  # acceleration slope (speed/second)
+ BASE_DECELERATION_RATE = 10  # deceleration slope (speed/second) - very slow for noticeable deceleration
+ BASE_MAX_SPEED = 6.0          # maximum speed multiplier
++
++RERUN_IMAGE_EVERY = 5  # send camera frames to rerun every Nth loop (higher = smoother control, choppier video)
+ MIN_VELOCITY_THRESHOLD = 0.02 # minimum velocity to send to motors during deceleration
+ 
+ # Keymaps (semantic action: key) - Updated for differential drive
+@@ -168,8 +170,9 @@ class SimpleHeadControl:
+             self.target_positions["head_motor_2"] -= self.degree_step
+             print(f"[HEAD] head_motor_2: {self.target_positions['head_motor_2']}")
+ 
+-    def p_control_action(self, robot):
+-        obs = robot.get_observation()
++    def p_control_action(self, robot, obs=None):
++        if obs is None:
++            obs = robot.get_observation()
+         action = {}
+         for motor in self.target_positions:
+             current = obs.get(f"{HEAD_MOTOR_MAP[motor]}.pos", 0.0)
+@@ -377,8 +380,9 @@ class SimpleTeleopArm:
+         )
+         # print(f"[{self.prefix}] wrist_flex: {self.target_positions['wrist_flex']}")
+ 
+-    def p_control_action(self, robot):
+-        obs = robot.get_observation()
++    def p_control_action(self, robot, obs=None):
++        if obs is None:
++            obs = robot.get_observation()
+         current = {j: obs[f"{self.prefix}_arm_{j}.pos"] for j in self.joint_map}
+         action = {}
+         for j in self.target_positions:
+@@ -600,6 +604,7 @@ def main():
+     print("🎮 Control started! Use above keys to control robot")
+     print("="*80 + "\n")
+ 
++    loop_count = 0
+     try:
+         while True:
+             pressed_keys = set(keyboard.get_action().keys())
+@@ -637,9 +642,11 @@ def main():
+             right_arm.handle_keys(right_key_state)
+             head_control.handle_keys(left_key_state)  # Head controlled by left arm keymap
+ 
+-            left_action = left_arm.p_control_action(robot)
+-            right_action = right_arm.p_control_action(robot)
+-            head_action = head_control.p_control_action(robot)
++            # Read the robot once per loop: each read waits for fresh frames from every camera
++            obs = robot.get_observation()
++            left_action = left_arm.p_control_action(robot, obs)
++            right_action = right_arm.p_control_action(robot, obs)
++            head_action = head_control.p_control_action(robot, obs)
+ 
+             # Get smooth base action with linear acceleration/deceleration
+             base_action = smooth_controller.update(pressed_keys, robot)
+@@ -647,8 +654,11 @@ def main():
+             action = {**left_action, **right_action, **head_action, **base_action}
+             robot.send_action(action)
+ 
+-            obs = robot.get_observation()
+             # print(f"[MAIN] Observation: {obs}")
++            # Full-rate video floods rerun and lags the loop, so only send camera frames every Nth loop
++            loop_count += 1
++            if loop_count % RERUN_IMAGE_EVERY:
++                obs = {k: v for k, v in obs.items() if not isinstance(v, np.ndarray)}
+             log_rerun_data(obs, action)
+             # busy_wait(1.0 / FPS)
+     finally:
+diff --git a/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py b/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py
+index acbccdf..d5c1b82 100644
+--- a/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py
++++ b/software/src/robots/xlerobot_2wheels/config_xlerobot_2wheels.py
+@@ -22,7 +22,19 @@ from lerobot.robots.config import RobotConfig
+ 
+ 
+ def xlerobot_2wheels_cameras_config() -> dict[str, CameraConfig]:
++    # by-path names are tied to the laptop USB port each camera is plugged into.
++    # width/height are the size after rotation (wrist cams capture 640x480, output 480x640).
+     return {
++        "head": OpenCVCameraConfig(
++            index_or_path="/dev/v4l/by-path/pci-0000:c5:00.0-usb-0:2.2:1.0-video-index0", fps=30, width=640, height=480, rotation=Cv2Rotation.NO_ROTATION
++        ),
++        "left_wrist": OpenCVCameraConfig(
++            index_or_path="/dev/v4l/by-path/pci-0000:c5:00.4-usb-0:1.1:1.0-video-index0", fps=30, width=480, height=640, rotation=Cv2Rotation.ROTATE_270
++        ),
++        "right_wrist": OpenCVCameraConfig(
++            index_or_path="/dev/v4l/by-path/pci-0000:c5:00.3-usb-0:1.1:1.0-video-index0", fps=30, width=480, height=640, rotation=Cv2Rotation.ROTATE_270
++        ),
++
+         # "left_wrist": OpenCVCameraConfig(
+         #     index_or_path="/dev/video0", fps=30, width=640, height=480, rotation=Cv2Rotation.NO_ROTATION
+         # ),
