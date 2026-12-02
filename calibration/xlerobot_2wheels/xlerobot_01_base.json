@@ -1,0 +1,7 @@
+{
+  "wheel_radius": 0.05982605999999999,
+  "left_wheel_scale": 0.989050823866146,
+  "right_wheel_scale": 1.0109491761338538,
+  "max_wheel_raw": 3000,
+  "wheel_acceleration": 10
+}
