@@ -9,6 +9,7 @@ Base: `Vector-Wangel/XLeRobot` at `de51ed3` (2026-11-16).
   - One `get_observation()` per loop. It was 4, which lagged with cameras on.
   - Camera frames go to Rerun only every `RERUN_IMAGE_EVERY` loops.
   - `BASE_MAX_SPEED` 6.0 → 1.0. The 6× multiplier pinned both wheels at their speed limit, so they drifted apart and surged.
+  - `n`/`m` now change the speed level (one step per tap). They were never wired up, so it stayed at the slowest level.
 - `xlerobot_2wheels.py` + config: per-wheel trim (`left_wheel_scale`, `right_wheel_scale`) and a configurable wheel speed cap (`max_wheel_raw`), for driving straight.
 
 Apply on a fresh clone:
