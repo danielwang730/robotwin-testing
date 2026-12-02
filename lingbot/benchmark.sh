@@ -12,13 +12,14 @@ OUT=/workspace/runtime/outputs/benchmarks/inference_${PRECISION}.json
 
 if [[ $PRECISION == bf16 ]]; then FLAGS="USE_BF16=True USE_FP32=False"; else FLAGS="USE_BF16=False USE_FP32=True"; fi
 
-docker exec lingbot bash -c "pkill -f lingbot_vla_v2_policy || true"
-docker exec -d lingbot bash -c "source /usr/local/bin/robotwin-env; $FLAGS $EXP/scripts/serving/launch_official_server.sh 0 $PORT $LOG False"
+docker exec lingbot bash -c "pkill -f [l]ingbot_vla_v2_policy || true"
+docker exec -d lingbot bash -c "source /usr/local/bin/robotwin-env; $FLAGS bash $EXP/scripts/serving/launch_official_server.sh 0 $PORT $LOG False"
 
 echo "Loading model (server log: ~/lingbot/runtime/logs/server_${PRECISION}.log)..."
 started=$SECONDS
+sleep 10
 until curl -sf "http://127.0.0.1:$PORT/healthz" >/dev/null; do
-  if ! docker exec lingbot pgrep -f lingbot_vla_v2_policy >/dev/null; then
+  if ! docker exec lingbot pgrep -f [l]ingbot_vla_v2_policy >/dev/null; then
     echo "Server exited during load:"; docker exec lingbot tail -30 "$LOG"; exit 1
   fi
   if (( SECONDS - started > 900 )); then echo "Timed out waiting for server"; exit 1; fi

@@ -16,7 +16,7 @@ mkdir -p "$LINGBOT_HOME/runtime"
 
 docker run -d --name lingbot \
   --device=/dev/kfd --device=/dev/dri \
-  --group-add video --group-add render \
+  --group-add video --group-add "$(getent group render | cut -d: -f3)" \
   --ipc=host --shm-size=16g \
   --security-opt seccomp=unconfined \
   --network=host \
