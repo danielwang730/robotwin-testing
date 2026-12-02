@@ -52,9 +52,9 @@ sudo nmcli con add type ethernet ifname enx00e04c6838e9 con-name robot-link \
    ```
    Type `exit` to come back.
 
-**Copying files** (run on the dev PC, not inside the SSH session):
+**Moving files:** commit and push from the dev PC, then pull on the laptop (`cd ~/CES_2027/robotwin-testing && git pull`). For a one-off file outside the repo, use `scp` from the dev PC (not inside the SSH session):
 ```bash
-scp -r ~/projects/demos/CES_2027/bringup amd-user@169.254.50.2:~/CES_2027/
+scp somefile amd-user@169.254.50.2:~/CES_2027/
 ```
 
 **What runs where:** keyboard teleop must run on the laptop's own keyboard and screen. The key listener and the Rerun viewer need the laptop's display, which SSH doesn't have. Everything else works over SSH: scans, camera checks, editing configs, training.
