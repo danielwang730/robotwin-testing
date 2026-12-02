@@ -14,7 +14,8 @@ See [CONNECT.md](CONNECT.md). In short: on the laptop run `sudo nmcli con up rob
 4. Open a terminal:
    ```bash
    source ~/.venvs/lerobot/bin/activate && cd ~/CES_2027
-   python bringup/scan_buses.py
+   cd robotwin-testing && git pull -q && cd ..
+   python robotwin-testing/bringup/scan_buses.py
    ```
 5. Both boards should show 8 IDs. Copy and run the teleop command the scan prints. Port names can swap between sessions, so don't reuse an old command.
 6. Press **Enter** at the calibration prompt to reuse the saved calibration.
@@ -54,7 +55,7 @@ pip install -e XLeRobot/software/plugins/xlerobot_model
 pip install -e XLeRobot/software/plugins/lerobot_robot_xlerobot_2wheels
 ```
 
-Copy this `bringup/` folder into `~/CES_2027/` (`scp`, see [CONNECT.md](CONNECT.md)).
+Clone this repo into `~/CES_2027/robotwin-testing` (see the top-level README).
 
 Check the install (should print a robot object):
 ```bash
@@ -67,7 +68,7 @@ New terminal later? Run `source ~/.venvs/lerobot/bin/activate && cd ~/CES_2027` 
 
 1. Power both boards from the power bank and plug both USB cables into the laptop.
 2. `ls /dev/ttyACM*` should show two ports.
-3. Run `python bringup/scan_buses.py`.
+3. Run `python robotwin-testing/bringup/scan_buses.py` (from `~/CES_2027`).
 
 Each board should report 8 IDs. If they do, the script prints the exact teleop command. If not, it lists which IDs are missing or unexpected. Fix those with https://bambot.org/feetech.js (works in Chrome on Ubuntu) before continuing.
 
