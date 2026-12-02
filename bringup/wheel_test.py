@@ -59,6 +59,51 @@ def read_optional(bus, name):
         return NAN
 
 
+ZERO = {LEFT: 0, RIGHT: 0}
+
+
+def stop_wheels(bus, tries=10):
+    """Command zero speed until both wheels actually read ~0. Returns True if they did.
+
+    Sync writes get no reply, so a lost packet would leave a wheel running; check and resend.
+    """
+    for _ in range(tries):
+        bus.sync_write("Goal_Velocity", ZERO, num_retry=3)
+        time.sleep(0.1)
+        vel = bus.sync_read("Present_Velocity", [LEFT, RIGHT], num_retry=3)
+        if all(abs(v) < 30 for v in vel.values()):
+            return True
+    return False
+
+
+def prepare_wheels(bus):
+    """Velocity mode with a zero goal speed stored BEFORE torque is enabled.
+
+    A servo keeps its last goal speed in RAM, so enabling torque would otherwise resume
+    whatever the previous program last sent (e.g. a lost stop command).
+    """
+    bus.disable_torque()
+    for m in WHEELS:
+        bus.write("Operating_Mode", m, OperatingMode.VELOCITY.value)
+    bus.sync_write("Goal_Velocity", ZERO, num_retry=3)
+    bus.enable_torque()
+    if not stop_wheels(bus):
+        release_wheels(bus)
+        raise SystemExit("A wheel won't stop: check the wheel board, then rerun.")
+
+
+def release_wheels(bus):
+    """Stop, verify, torque off, and leave a zero goal speed stored for the next program."""
+    try:
+        stopped = stop_wheels(bus)
+    finally:
+        bus.disable_torque()
+        bus.sync_write("Goal_Velocity", ZERO, num_retry=3)
+        bus.disconnect(disable_torque=False)
+    if not stopped:
+        print("WARNING: a wheel didn't read zero speed before release; torque is off, so it will coast to a stop.")
+
+
 def sample(bus, seconds):
     rows = []
     end = time.time() + seconds
@@ -86,10 +131,7 @@ def main():
     bus = FeetechMotorsBus(port=port, motors=WHEELS)
     bus.connect()
     try:
-        bus.disable_torque()
-        for m in WHEELS:
-            bus.write("Operating_Mode", m, OperatingMode.VELOCITY.value)
-        bus.enable_torque()
+        prepare_wheels(bus)
 
         print(f"Wheel board: {port}. Raw speed units: 4096 per wheel revolution per second (~11.4 per deg/s).")
         print(f"{'cmd':>5} | {'left meas (sd)':>15} {'right meas (sd)':>15} {'R/L':>5} | "
@@ -111,13 +153,13 @@ def main():
                 ratio = abs(rm) / abs(lm) if lm else float("nan")
                 print(f"{s * direction:>5} | {-lm:>8.0f} ({lsd:>4.0f}) {rm:>8.0f} ({rsd:>4.0f}) {ratio:>5.2f} | "
                       f"{lv / 10:>4.1f}/{rv / 10:<4.1f} | {ll:>5.0f}/{rl:<5.0f} | {lc:>5.0f}/{rc:<5.0f}")
-            bus.sync_write("Goal_Velocity", {LEFT: 0, RIGHT: 0})
+            stop_wheels(bus)
             time.sleep(1.0)
         print("\nleft meas is sign-flipped to match the right wheel. R/L = right speed / left speed (1.00 = matched).")
+    except KeyboardInterrupt:
+        print("\nStopped.")
     finally:
-        bus.sync_write("Goal_Velocity", {LEFT: 0, RIGHT: 0})
-        bus.disable_torque()
-        bus.disconnect(disable_torque=False)
+        release_wheels(bus)
 
 
 if __name__ == "__main__":

@@ -25,10 +25,10 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from lerobot.motors.feetech import FeetechMotorsBus, OperatingMode
+from lerobot.motors.feetech import FeetechMotorsBus
 from lerobot.utils.constants import HF_LEROBOT_CALIBRATION, ROBOTS
 from lerobot_robot_xlerobot_2wheels import XLerobot2Wheels, XLerobot2WheelsConfig
-from wheel_test import LEFT, RIGHT, WHEELS, find_wheel_port
+from wheel_test import LEFT, RIGHT, WHEELS, find_wheel_port, prepare_wheels, release_wheels, stop_wheels
 
 KEYS = ("wheel_radius", "left_wheel_scale", "right_wheel_scale", "max_wheel_raw")
 LEVELS = [0.1, 0.2, 0.3]  # m/s, same as the driver's speed levels
@@ -79,18 +79,19 @@ def main():
     port = args.port or find_wheel_port()
     bus = FeetechMotorsBus(port=port, motors=WHEELS)
     bus.connect()
-    bus.disable_torque()
-    for m in WHEELS:
-        bus.write("Operating_Mode", m, OperatingMode.VELOCITY.value)
-    bus.enable_torque()
+    prepare_wheels(bus)  # zero stored speed before torque on, then verify the wheels are still
 
     level, last = 0, None  # last run: (direction, seconds, expected meters)
-    print(f"Wheel board: {port}")
+    print(f"Wheel board: {port} (wheels verified stopped)")
     show(cal, wheelbase, fpath)
     print(HELP)
     try:
         while True:
-            cmd = input(f"[level {level + 1} {LEVELS[level]:.1f} m/s] > ").strip()
+            try:
+                cmd = input(f"[level {level + 1} {LEVELS[level]:.1f} m/s] > ").strip()
+            except (KeyboardInterrupt, EOFError):
+                print()
+                break
             if not cmd:
                 continue
             if cmd in ("q", "quit", "exit"):
@@ -101,14 +102,19 @@ def main():
                 secs = float(cmd.split()[1]) if len(cmd.split()) > 1 else 3.0
                 v = LEVELS[level] * (1 if cmd[0] == "f" else -1)
                 raw = wheel_raw(cal, wheelbase, v)
-                print(f"  driving {'forward' if v > 0 else 'backward'} {secs:.1f} s (Ctrl+C stops)...")
+                print(f"  driving {'forward' if v > 0 else 'backward'} {secs:.1f} s (Ctrl+C stops the run)...")
                 end = time.time() + secs
                 try:
                     while time.time() < end:
                         bus.sync_write("Goal_Velocity", raw)  # resend: robust to a dropped packet
                         time.sleep(0.05)
-                finally:
-                    bus.sync_write("Goal_Velocity", {LEFT: 0, RIGHT: 0})
+                except KeyboardInterrupt:
+                    stop_wheels(bus)
+                    last = None
+                    print("\n  run stopped early (not used for calibration)")
+                    continue
+                if not stop_wheels(bus):
+                    print("  WARNING: a wheel didn't stop; quit (q) and rerun the tool")
                 last = (cmd[0], secs, abs(v) * secs)
                 print(f"  done: should have travelled {last[2]:.2f} m")
             elif m := re.fullmatch(r"([RrLl])\s*([\d.]+)\s*(cm)?", cmd):
@@ -152,9 +158,8 @@ def main():
             else:
                 print(HELP)
     finally:
-        bus.sync_write("Goal_Velocity", {LEFT: 0, RIGHT: 0})
-        bus.disable_torque()
-        bus.disconnect(disable_torque=False)
+        release_wheels(bus)  # stop + verify, torque off, zero speed stored for the next program
+        print("Wheels stopped and released. Unsaved changes were discarded.")
 
 
 if __name__ == "__main__":
